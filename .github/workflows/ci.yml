@@ -22,6 +22,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: false   # would need write access to PRs
+          GITLEAKS_VERSION: 8.30.1   # same as pre-commit; older ones can't read .gitleaks.toml
 
   test:
     name: Lint and test
