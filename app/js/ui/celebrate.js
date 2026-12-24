@@ -1,6 +1,6 @@
 // Toasts, falling petals and the armband moment
 import { $, html, show } from '../lib/dom.js';
-import { armband, flower } from './art.js';
+import { armband } from './art.js';
 
 let toastTimer = null, undoAction = null;
 const TOAST_MS = 2600, UNDO_MS = 6000;
@@ -36,14 +36,6 @@ export function runUndo() {
   undo?.();
 }
 
-// Rewards often arrive together, so they take turns
-let queue = Promise.resolve();
-export function toastEach(messages) {
-  for (const m of messages) {
-    queue = queue.then(() => { toast(m); return new Promise(r => setTimeout(r, 1500)); });
-  }
-}
-
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function dropPetals(count = 18) {
@@ -66,7 +58,7 @@ export function dropPetals(count = 18) {
   setTimeout(() => layer.remove(), 3600);
 }
 
-// The big moment, kept for a new armband, a PR or a milestone
+// The big moment, kept for a new armband, a PR or a goal
 export function bigMoment({ art, title, text }) {
   show('momentArt', art);
   $('momentTitle').textContent = title;
@@ -81,5 +73,3 @@ export const newArmband = (band, next) => bigMoment({
   title: `${band.name} armband`,
   text: next ? `You've earned it. ${next.name} comes at ${next.points.toLocaleString()} points.` : "That's the last one. Wear it into the ring.",
 });
-
-export const milestoneReached = name => bigMoment({ art: flower('full', 'flower--big'), title: name, text: 'Milestone done. One step closer to the fight.' });

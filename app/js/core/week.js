@@ -10,7 +10,8 @@ function emptyDay() {
   return {
     mtBlocks: new Set(), mtUntagged: 0, liftBlocks: new Set(), untaggedLifts: new Set(),
     mt: 0, upper: 0, lower: 0, run: false, cardio: false, rest: false,
-    meals: 0, kcal: 0, protein: 0, weighed: false, habits: new Set(), photo: false, prs: 0,
+    meals: 0, kcal: 0, protein: 0, carbs: 0, fat: 0, weighed: false, habits: new Set(), photo: false, prs: 0,
+    checkin: false, russian: 0,
   };
 }
 
@@ -54,11 +55,12 @@ export function buildLedger(data) {
     if (!f.date) continue;
     const day = on(f.date);
     day.meals++;
-    day.kcal += f.kcal || 0;
-    day.protein += f.protein || 0;
+    for (const k of ['kcal', 'protein', 'carbs', 'fat']) day[k] += f[k] || 0;
   }
   for (const w of data.weights || []) if (w.date) on(w.date).weighed = true;
   for (const p of data.photos || []) if (p.date) on(p.date).photo = true;
+  for (const iso of Object.keys(data.checkins || {})) on(iso).checkin = true;
+  for (const [iso, xp] of Object.entries(data.ruStats?.xp || {})) if (xp > 0) on(iso).russian = xp;
   for (const [iso, ticks] of Object.entries(data.habits || {})) {
     if (ticks?._rest) on(iso).rest = true;
     for (const key of Object.keys(ticks || {})) {

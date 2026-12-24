@@ -3,9 +3,8 @@ import { $ } from '../lib/dom.js';
 import { todayISO } from '../lib/dates.js';
 import { data, save } from '../services/store.js';
 import { summarise } from '../core/game.js';
-import { tickMilestones } from '../core/road.js';
 import { flower } from './art.js';
-import { toast, dropPetals, newArmband, milestoneReached } from './celebrate.js';
+import { toast, dropPetals, newArmband } from './celebrate.js';
 
 const views = new Map();
 const extras = [];
@@ -38,15 +37,22 @@ export function go(name) {
 
 export const currentView = () => current;
 
-export function openDialog(name) { const d = $('dialog-' + name); if (!d.open) d.showModal(); return d; }
-export function closeDialog(name) { $('dialog-' + name).close(); }
+// Redrawing would wipe a half-typed box, so background updates wait until you're done
+export function isTyping() {
+  const el = document.activeElement;
+  return !!el?.closest('main') && /^(INPUT|TEXTAREA)$/.test(el.tagName);
+}
 
-// Change the data, save, redraw, and reward whatever the change earned
-export function commit(change, { message = '', undo = null, quiet = false } = {}) {
+export function openDialog(name) { const d = $('dialog-' + name); if (!d.open) d.showModal(); return d; }
+export function closeDialog(name) { const d = $('dialog-' + name); if (d.open) d.close(); }
+
+// Change the data, save, redraw, and reward whatever the change earned.
+// quiet: say nothing. hushed: only speak up for a message, a new flower or an armband, for
+// taps that come in quick succession.
+export function commit(change, { message = '', undo = null, quiet = false, hushed = false } = {}) {
   const today = todayISO();
   const before = summarise(data, today);
   change();
-  const { celebrate } = tickMilestones(data, today);
   save();
   const after = summarise(data, today);
   render();
@@ -55,11 +61,11 @@ export function commit(change, { message = '', undo = null, quiet = false } = {}
   const gained = after.points - before.points;
   // The garland is often scrolled out of sight, so the message carries the new flower
   const bloomed = gained > 0 && after.todayState !== before.todayState && after.todayState;
-  const text = [message, bloomed === 'open' && "Today's flower is open", bloomed === 'full' && 'Full bloom', gained > 0 && `+${gained} points`].filter(Boolean).join('. ');
-  if (text) toast(text, { undo: undo && (() => commit(undo, { message: 'Undone' })), art: bloomed ? flower(bloomed) : '' });
+  const news = [typeof message === 'function' ? message() : message, bloomed === 'open' && "Today's flower is open", bloomed === 'full' && 'Full bloom'].filter(Boolean);
+  if (gained > 0 && (news.length || !hushed)) news.push(`+${gained} ${gained === 1 ? 'point' : 'points'}`);
+  if (news.length) toast(news.join('. '), { undo: undo && (() => commit(undo, { message: 'Undone' })), art: bloomed ? flower(bloomed) : '' });
   if (gained <= 0) return;
 
   if (bloomed) dropPetals(bloomed === 'full' ? 30 : 16);
   if (after.armband.level > before.armband.level) newArmband(after.armband.band, after.armband.next);
-  else if (celebrate.length) milestoneReached(celebrate[celebrate.length - 1].name);
 }

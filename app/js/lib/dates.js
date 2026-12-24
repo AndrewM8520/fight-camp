@@ -34,11 +34,3 @@ export const formatShort = iso => format(iso, { day: 'numeric', month: 'short' }
 export const formatWeekday = iso => format(iso, { weekday: 'long' });
 export const formatFull = iso => format(iso, { weekday: 'long', day: 'numeric', month: 'long' });
 export const formatMonth = iso => format(iso, { month: 'long', year: 'numeric' });
-
-export function relativeDay(iso, today) {
-  const days = daysBetween(today, iso);
-  if (days === 0) return 'today';
-  if (days === 1) return 'tomorrow';
-  if (days === -1) return 'yesterday';
-  return days > 0 ? `in ${days} days` : `${-days} days ago`;
-}

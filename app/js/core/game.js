@@ -1,14 +1,16 @@
 // Flowers, points and armbands. All of it is worked out from the logs and never stored,
 // so it can't drift between devices, everything logged before this existed counts, and
 // deleting a mistake takes its points back.
-import { addDays, weekStart } from '../lib/dates.js';
+import { addDays, weekDates, weekStart } from '../lib/dates.js';
 import { HABITS, MINIMUM, FULL } from './plan.js';
 import { buildLedger, weekCounts, meets } from './week.js';
 
 export const POINTS = {
   mt: 30, lift: 30, run: 20, cardio: 20, rest: 20,
-  meal: 5, mealsPerDay: 4, habit: 5, weighIn: 5, photo: 10, pr: 25,
-  fullBloom: 20, minimumWeek: 100, fullWeek: 50, milestone: 150,
+  meal: 5, mealsPerDay: 4, habit: 5, weighIn: 5, checkin: 5, photo: 10, pr: 25,
+  russianPerDay: 20, // at most: a card is 1 to 3 points and a chat message 5
+  fullBloom: 20, minimumWeek: 100, fullWeek: 50,
+  milestone: 150, // the road to the fight is gone, but what it earned still counts
 };
 
 // Early bands come quickly; the last one takes about a year of steady weeks.
@@ -38,11 +40,12 @@ export function dayJobs(day) {
 }
 
 // 'none': nothing tracked. 'open': tracked something. 'full': all three jobs done.
+// The morning check-in earns points but doesn't open the flower: that's for doing something.
 export function flowerState(day) {
   if (!day) return 'none';
   const jobs = dayJobs(day);
   if (jobs.train && jobs.food && jobs.habits) return 'full';
-  return jobs.train || jobs.food || day.habits.size || day.weighed || day.photo ? 'open' : 'none';
+  return jobs.train || jobs.food || day.habits.size || day.weighed || day.photo || day.russian ? 'open' : 'none';
 }
 
 export function dayPoints(day) {
@@ -56,9 +59,21 @@ export function dayPoints(day) {
     + Math.min(day.meals, POINTS.mealsPerDay) * POINTS.meal
     + day.habits.size * POINTS.habit
     + (day.weighed ? POINTS.weighIn : 0)
+    + (day.checkin ? POINTS.checkin : 0)
     + (day.photo ? POINTS.photo : 0)
+    + Math.min(day.russian, POINTS.russianPerDay)
     + day.prs * POINTS.pr
     + (flowerState(day) === 'full' ? POINTS.fullBloom : 0);
+}
+
+// What finishing the week's plan adds
+function weekBonus(ledger, monday) {
+  const counts = weekCounts(ledger, monday);
+  return (meets(counts, MINIMUM) ? POINTS.minimumWeek : 0) + (meets(counts, FULL) ? POINTS.fullWeek : 0);
+}
+
+export function weekPoints(ledger, monday) {
+  return weekDates(monday).reduce((sum, iso) => sum + dayPoints(ledger.get(iso)), weekBonus(ledger, monday));
 }
 
 export function armbandFor(points) {
@@ -94,11 +109,7 @@ export function summarise(data, today) {
     if (state === 'full') fullBlooms++;
     weeks.add(weekStart(iso));
   }
-  for (const monday of weeks) {
-    const counts = weekCounts(ledger, monday);
-    if (meets(counts, MINIMUM)) points += POINTS.minimumWeek;
-    if (meets(counts, FULL)) points += POINTS.fullWeek;
-  }
+  for (const monday of weeks) points += weekBonus(ledger, monday);
   points += Object.keys(data.roadmap?.done || {}).length * POINTS.milestone;
   return {
     ledger, points, flowers, fullBlooms,

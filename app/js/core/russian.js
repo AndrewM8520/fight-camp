@@ -1,132 +1,42 @@
-// Russian: spaced-repetition cards, daily XP, streak and badges. No screen code here, so
-// functions that hand out rewards return a list of events for the screen to show.
-import { addDays, daysBetween } from '../lib/dates.js';
+// Russian: spaced-repetition cards, the alphabet and chat. What you practise in a day is
+// saved as that day's XP, which the garland turns into points (core/game.js). Saved data
+// from the old streak, missions and badges is left alone.
 import { RU_VOCAB } from '../data/ru-vocab.js';
 
-export const DAILY_XP_GOAL = 30;
+export const DAILY_XP_GOAL = 30; // ticks the Russian habit
 export const NEW_PER_DAY = 10;
 export const REVIEWS_PER_DAY = 20;
-const MAX_FREEZES = 2;
-const DAYS_PER_FREEZE = 5;
 const BOX_DAYS = [0, 1, 2, 4, 8, 16];
 const KNOWN_BOX = 4;
 const DAY_MS = 86400000;
-const PARTNER_TOPICS = new Set(['sweet talk', 'pet names & texting', 'dates & plans', 'meeting family']);
-
-export const MISSIONS = [
-  { id: 'cards', title: 'Review 10 cards', target: 10, xp: 10 },
-  { id: 'chat', title: 'Send 3 chat messages', target: 3, xp: 10 },
-  { id: 'alphabet', title: 'Tap 5 alphabet letters', target: 5, xp: 5 },
-];
-
-export const BADGES = [
-  { id: 'firstStep', name: 'First step', desc: 'Earn your first XP', test: s => s.totalXP >= 1 },
-  { id: 'streak3', name: '3-day spark', desc: '3 days in a row', test: s => s.streak >= 3 },
-  { id: 'streak7', name: 'Week warrior', desc: '7 days in a row', test: s => s.streak >= 7 },
-  { id: 'streak30', name: 'Month strong', desc: '30 days in a row', test: s => s.streak >= 30 },
-  { id: 'streak100', name: 'Century', desc: '100 days in a row', test: s => s.streak >= 100 },
-  { id: 'xp100', name: '100 XP', desc: 'Earn 100 XP', test: s => s.totalXP >= 100 },
-  { id: 'xp1000', name: '1,000 XP', desc: 'Earn 1,000 XP', test: s => s.totalXP >= 1000 },
-  { id: 'known50', name: 'Word builder', desc: 'Know 50 cards', test: (s, data) => deckCounts(data).known >= 50 },
-];
-
-export function emptyStats() {
-  return {
-    streak: 0, longestStreak: 0, lastPracticeISO: null, freezes: 1, totalXP: 0,
-    xp: {}, alphabetSeen: {}, chatTurns: {}, achievements: {}, missionState: {},
-  };
-}
 
 export function stats(data) {
-  data.ruStats = { ...emptyStats(), ...(data.ruStats || {}) };
+  data.ruStats = { xp: {}, alphabetSeen: {}, chatTurns: {}, ...data.ruStats };
   return data.ruStats;
 }
 
-// ----- streak -----
-
-// Covers missed days with freezes, or resets the streak. Safe to call any number of times:
-// once a freeze is spent, the covered days count as practised, so it isn't charged again.
-export function rollOverStreak(data, today) {
+// True if this was what ticked the habit
+export function recordXP(data, amount, today) {
   const s = stats(data);
-  if (!s.lastPracticeISO || !s.streak) return false;
-  const missed = daysBetween(s.lastPracticeISO, today) - 1;
-  if (missed <= 0) return false;
-  if (s.freezes >= missed) {
-    s.freezes -= missed;
-    s.lastPracticeISO = addDays(today, -1);
-  } else {
-    s.streak = 0;
-  }
-  return true;
-}
-
-export function streakIsLive(s, today) {
-  return s.streak > 0 && !!s.lastPracticeISO && daysBetween(s.lastPracticeISO, today) <= 1;
-}
-
-// ----- XP, missions, badges -----
-
-export function missionProgress(data, id, today) {
-  const s = stats(data);
-  if (id === 'cards') return s.missionState[today]?._cardsGraded || 0;
-  if (id === 'chat') return s.chatTurns[today] || 0;
-  return Object.keys(s.alphabetSeen[today] || {}).length;
-}
-
-export function recordXP(data, amount, reason, today) {
-  const events = [];
-  if (!(amount > 0)) return events;
-  rollOverStreak(data, today);
-  const s = stats(data);
-  const firstToday = !(s.xp[today] > 0);
   s.xp[today] = (s.xp[today] || 0) + amount;
-  s.totalXP += amount;
-  events.push({ type: 'xp', text: `+${amount} XP for ${reason}` });
-
-  if (firstToday) {
-    if (s.lastPracticeISO !== today) s.streak = s.lastPracticeISO === addDays(today, -1) ? s.streak + 1 : 1;
-    s.lastPracticeISO = today;
-    s.longestStreak = Math.max(s.longestStreak, s.streak);
-    if (s.streak % DAYS_PER_FREEZE === 0 && s.freezes < MAX_FREEZES) {
-      s.freezes++;
-      events.push({ type: 'freeze', text: 'Streak freeze earned. It covers one missed day.' });
-    }
-  }
-
-  const done = (s.missionState[today] ||= {});
-  for (const m of MISSIONS) {
-    if (done[m.id] || missionProgress(data, m.id, today) < m.target) continue;
-    done[m.id] = true;
-    s.xp[today] += m.xp;
-    s.totalXP += m.xp;
-    events.push({ type: 'mission', text: `Mission done: ${m.title}. +${m.xp} XP` });
-  }
-  for (const b of BADGES) {
-    if (s.achievements[b.id] || !b.test(s, data)) continue;
-    s.achievements[b.id] = today;
-    events.push({ type: 'badge', text: `Badge earned: ${b.name}` });
-  }
-  const habits = ((data.habits ||= {})[today] ||= {});
-  if (s.xp[today] >= DAILY_XP_GOAL && !habits.russian) {
-    habits.russian = true;
-    events.push({ type: 'habit', text: 'Russian habit ticked for today' });
-  }
-  return events;
+  if (s.xp[today] < DAILY_XP_GOAL || data.habits?.[today]?.russian) return false;
+  ((data.habits ||= {})[today] ||= {}).russian = true;
+  return true;
 }
 
 // First tap of each letter each day earns 1 XP, up to 10 letters
 export function tapLetter(data, letter, today) {
   const seen = (stats(data).alphabetSeen[today] ||= {});
-  if (seen[letter] || Object.keys(seen).length >= 10) return [];
+  if (seen[letter] || Object.keys(seen).length >= 10) return false;
   seen[letter] = true;
-  return recordXP(data, 1, 'a letter', today);
+  return recordXP(data, 1, today);
 }
 
 // Chatting is the closest thing to the goal, so it pays well: 5 XP, up to 6 messages a day
 export function chatTurn(data, today) {
   const s = stats(data);
   s.chatTurns[today] = (s.chatTurns[today] || 0) + 1;
-  return s.chatTurns[today] <= 6 ? recordXP(data, 5, 'a chat message', today) : [];
+  return s.chatTurns[today] <= 6 && recordXP(data, 5, today);
 }
 
 // ----- cards -----
@@ -182,9 +92,7 @@ export function nextCard(data, today, now = Date.now(), random = Math.random) {
     .sort((a, b) => card(data, a[0]).box - card(data, b[0]).box);
   if (reviews.length) return reviews[Math.floor(random() * Math.min(6, reviews.length))];
   if (!newAllowance) return null;
-  const unseen = RU_VOCAB.filter(v => isNewCard(data, v[0]));
-  const partnerFirst = ['gf', 'partner'].includes(stats(data).focus) && unseen.find(v => PARTNER_TOPICS.has(v[4]));
-  return partnerFirst || unseen[0] || null;
+  return RU_VOCAB.find(v => isNewCard(data, v[0])) || null; // the deck is in the order worth learning it
 }
 
 export function gradeCard(data, id, grade, today, now = Date.now()) {
@@ -198,10 +106,7 @@ export function gradeCard(data, id, grade, today, now = Date.now()) {
   if (grade === 'easy') c.box = Math.min(last, c.box + 2);
   c.due = grade === 'again' ? now + 30000 : now + BOX_DAYS[c.box] * DAY_MS;
   progress(data)[id] = c;
-  if (grade === 'again') return [];
-  const state = (stats(data).missionState[today] ||= {});
-  state._cardsGraded = (state._cardsGraded || 0) + 1;
-  return recordXP(data, { hard: 1, good: 2, easy: 3 }[grade], 'a card', today);
+  return grade !== 'again' && recordXP(data, { hard: 1, good: 2, easy: 3 }[grade], today);
 }
 
 // Just the Russian lines of a chat reply, for reading aloud: skips the [transliteration],

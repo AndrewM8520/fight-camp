@@ -1,18 +1,16 @@
-// The More screen: reminder, goals, week notes, key dates, sync, backup and the API key
+// The More screen: alerts, goals, week notes, sync, backup and the API key
 import { $, html, show, download } from '../lib/dom.js';
 import { onAction, onSubmit, onChange } from '../lib/actions.js';
-import { todayISO, formatShort } from '../lib/dates.js';
+import { todayISO } from '../lib/dates.js';
 import { data, save, withoutSecrets, restoreBackup } from '../services/store.js';
 import { PLANNED_BLOCKS, FULL_WEEK, blockLabel } from '../core/plan.js';
-import { recheckGoals } from '../core/road.js';
-import { reminderFile } from '../core/ics.js';
 import { sortLogs } from '../core/merge.js';
 import { imageFor, moveImagesOut } from '../services/photos.js';
 import { signIn, signOut, isSignedIn, onSignInNeeded } from '../services/auth.js';
 import { status, onSync, syncNow, showIdleStatus, parseFirebaseConfig } from '../services/sync.js';
 import { getKey, setKey, clearKey } from '../services/claude.js';
-import { icon } from './art.js';
-import { addView, commit, render, currentView } from './app.js';
+import { addView, commit, render, currentView, isTyping } from './app.js';
+import { alertsPanel, isInstalled } from './alerts.js';
 import { toast } from './celebrate.js';
 
 const PROFILE_FIELDS = [
@@ -20,7 +18,6 @@ const PROFILE_FIELDS = [
   ['goalWeight', 'Goal weight (kg)', 40, 200], ['benchGoal', 'Bench goal (kg)', 20, 300],
 ];
 const defaultNote = name => FULL_WEEK.flat().find(b => b.name === name).detail;
-const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 function accountPanel() {
   if (!data.firebaseConfig) return html`<p class="note">Everything is saved on this device. Set up sync to share it between your phone and laptop.</p>`;
@@ -36,29 +33,16 @@ function accountPanel() {
 
 function renderMore() {
   const key = getKey();
-  const dates = [...(data.assessments || [])].sort((a, b) => (a.due || '').localeCompare(b.due || ''));
-  const upcoming = dates.filter(a => !a.due || a.due >= todayISO()), past = dates.filter(a => a.due && a.due < todayISO());
-  const dateRow = a => html`<li><span><b>${a.subject || 'Untitled'}</b>${a.type ? ` ${a.type}` : ''}<small>${[a.due && formatShort(a.due), a.time].filter(Boolean).join(', ')}</small></span>
-    <button class="round" data-action="delete-date" data-id="${a.id}" aria-label="Delete ${a.subject}">${icon('close')}</button></li>`;
-
   show('view-more', html`<h1 class="page-title">More</h1><div class="columns"><div>
-    <section class="panel"><h2>Daily reminder</h2>
-      <p class="note">One calendar alert a day with a link back here. Opening today's flower takes 30 seconds.</p>
-      <form class="inline-form" data-submit="reminder"><input type="time" name="time" value="${data.reminder?.time || '20:30'}" aria-label="Reminder time" required><button class="button button--small">Add to calendar</button></form>
-      ${data.reminder ? html`<p class="note">Made ${formatShort(data.reminder.addedOn)} for ${data.reminder.time}. If you change the time, delete the old event first.</p>` : ''}
-      <details><summary>Tips for iPhone</summary><p class="note">The first time, open this page in Safari, because the home-screen app can't always hand files to Calendar. Tap Add All when it asks. Then check Settings, Notifications, Calendar and turn on Time Sensitive so it shows during Focus.</p></details></section>
+    ${alertsPanel()}
 
     <section class="panel"><h2>Goals</h2><form data-submit="profile"><div class="field-pair">
       ${PROFILE_FIELDS.map(([k, label, min, max]) => html`<label>${label}<input type="number" name="${k}" value="${data.profile[k]}" min="${min}" max="${max}" step="any" inputmode="decimal" required></label>`)}</div>
-      <p class="note">These set your food targets and the bench and weight milestones.</p><button class="button">Save goals</button></form></section>
+      <p class="note">These set your food targets and the goal lines on your charts.</p><button class="button">Save goals</button></form></section>
 
     <section class="panel"><h2>My week</h2><form data-submit="week-notes"><p class="note">Class times or anything else you want to see on the day.</p>
       ${PLANNED_BLOCKS.map(name => html`<label>${blockLabel(name)}<input type="text" name="${name}" value="${data.planNotes?.[name] || ''}" placeholder="${defaultNote(name)}"></label>`)}
       <button class="button">Save week</button></form></section>
-
-    <section class="panel"><h2>Key dates</h2>${upcoming.length ? html`<ul class="rows">${upcoming.map(dateRow)}</ul>` : html`<p class="empty">Nothing coming up.</p>`}
-      ${past.length ? html`<details><summary>${past.length} past</summary><ul class="rows">${past.map(dateRow)}</ul></details>` : ''}
-      <button class="button button--quiet" data-action="log-date">${icon('plus')}Add a date</button></section>
   </div><div>
     <section class="panel"><h2>Sync</h2><p class="sync sync--${status.tone}" id="syncStatus">${status.text}</p>${accountPanel()}
       ${data.firebaseConfig ? html`<button class="button button--quiet" data-action="sync-now">Sync now</button>` : ''}
@@ -112,20 +96,6 @@ async function importBackup(input) {
   }
 }
 
-function submitReminder(form) {
-  const time = form.elements.time.value;
-  const url = location.protocol.startsWith('http') ? location.origin + location.pathname : '';
-  download('fight-camp-reminder.ics', reminderFile({ time, startISO: todayISO(), url }), 'text/calendar;charset=utf-8');
-  commit(() => { data.reminder = { time, addedOn: todayISO() }; }, { message: 'Open the file and tap Add All' });
-}
-
-// Redrawing would wipe a half-typed form, so background updates leave More alone while
-// you're in the middle of one
-export function isTyping() {
-  const el = document.activeElement;
-  return currentView() === 'more' && !!el?.closest('form') && /^(INPUT|TEXTAREA)$/.test(el.tagName);
-}
-
 export function installMore() {
   addView('more', renderMore);
   onSync('status', () => {
@@ -139,17 +109,11 @@ export function installMore() {
     export: exportBackup,
     import: () => $('importInput').click(),
     'clear-key': () => { if (confirm('Remove the key from this device and your sync?')) { clearKey(); render(); toast('Key removed'); } },
-    'delete-date': el => {
-      const gone = data.assessments.find(a => a.id === el.dataset.id);
-      commit(() => { data.assessments = data.assessments.filter(a => a.id !== gone.id); }, { message: 'Date deleted', undo: () => { data.assessments = [...data.assessments, gone]; } });
-    },
   });
   onChange({ 'import-file': importBackup });
   onSubmit({
-    reminder: submitReminder,
     profile: form => commit(() => {
       data.profile = { ...data.profile, ...Object.fromEntries(PROFILE_FIELDS.map(([k]) => [k, Number(form.elements[k].value)])) };
-      recheckGoals(data, todayISO());
     }, { message: 'Goals saved' }),
     'week-notes': form => commit(() => {
       data.planNotes = Object.fromEntries(PLANNED_BLOCKS.map(name => [name, form.elements[name].value.trim()]).filter(([, note]) => note));

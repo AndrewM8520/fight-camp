@@ -1,6 +1,5 @@
 // Your data: one object, saved to localStorage on every change and synced from there.
 // Photo images are the exception; they live in IndexedDB (photos.js).
-import { emptyStats } from '../core/russian.js';
 
 // These names are where existing installs keep their data. Changing one loses it.
 export const STORAGE_KEY = 'andrew_fitcamp_v1';
@@ -8,18 +7,20 @@ const UNREADABLE_KEY = STORAGE_KEY + '_unreadable';
 
 // Never leave this device: credentials and sync bookkeeping
 export const LOCAL_ONLY_KEYS = ['firebaseConfig', '_lastSync', '_photosUp', '_auth'];
-// Never written to a backup file, which may end up in email or a shared folder
-const SECRET_KEYS = [...LOCAL_ONLY_KEYS, 'anthropicKey'];
+// Never written to a backup file, which may end up in email or a shared folder. alertsId is
+// the address the server keeps your alerts under, so anyone who has it could change them.
+const SECRET_KEYS = [...LOCAL_ONLY_KEYS, 'anthropicKey', 'alertsId'];
 
 const DEFAULTS = {
   profile: { height: 180, age: 20, goalWeight: 78, benchGoal: 60, sex: 'M' },
   weights: [], lifts: [], cardio: [], mt: [], food: [], photos: [],
+  meals: [],         // saved meals, with the numbers for one portion
+  techniques: [],    // the Muay Thai notebook
+  checkins: {},      // { 'YYYY-MM-DD': { sleep: 7.5, feel: 4, sore: ['Shins'] } }
   habits: {},        // { 'YYYY-MM-DD': { teethAM: true, ... } }
   blockDone: {},     // { 'YYYY-MM-DD': ['Upper A'] }
   planNotes: {},     // { 'Upper A': 'your own note' }
-  assessments: [],   // key dates; the name is from when they were only uni assessments
-  roadmap: { fightDate: '2027-12-01', done: {}, dates: {} },
-  ruStats: emptyStats(),
+  ruStats: {},
   firebaseConfig: null,
   anthropicKey: null,
 };
