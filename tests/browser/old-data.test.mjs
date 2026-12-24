@@ -12,7 +12,7 @@ after(() => browser.close());
 test('every screen draws from old data without an error', async () => {
   const { page, problems, tab } = await browser.open({ data: sampleData() });
   assert.match(await page.textContent('.panel--notice'), /91 flowers/);
-  for (const name of ['progress', 'russian', 'more', 'today']) {
+  for (const name of ['progress', 'practice', 'more', 'today']) {
     await tab(name);
     assert.ok((await page.textContent(`#view-${name}`)).length > 200, name);
   }
@@ -24,7 +24,7 @@ test('saving keeps every old log, including things the app no longer shows', asy
   const { page, saved } = await browser.open({ data: before });
   await page.click('.habit[data-key=creatine]');
   const now = await saved();
-  for (const key of ['weights', 'lifts', 'mt', 'cardio', 'food', 'studyTasks', 'assessments', 'blockDone', 'ruStats']) assert.deepEqual(now[key], before[key], key);
+  for (const key of ['weights', 'lifts', 'mt', 'cardio', 'food', 'studyTasks', 'assessments', 'roadmap', 'blockDone', 'ruStats']) assert.deepEqual(now[key], before[key], key);
   assert.deepEqual(now.habits, { ...before.habits, [TODAY]: { creatine: true } });
 });
 

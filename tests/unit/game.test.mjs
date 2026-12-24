@@ -70,3 +70,7 @@ test('armbands go up in order and stop at the last one', () => {
   assert.equal(armbandFor(500).band.name, 'Yellow');
   assert.deepEqual([armbandFor(99999).next, armbandFor(99999).progress], [null, 1]);
 });
+
+test('milestones reached before the road went still count', () => {
+  assert.equal(summarise({ roadmap: { done: { spar1: '2026-08-13' } } }, TODAY).points, POINTS.milestone);
+});

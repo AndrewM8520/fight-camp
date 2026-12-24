@@ -17,5 +17,6 @@ export default [
   // reaching for `document` is a lint error, which keeps them testable in plain Node.
   { files: ['app/js/core/**', 'app/js/lib/dates.js'], languageOptions: { globals: globals['shared-node-browser'] } },
   { files: ['app/sw.js'], languageOptions: { globals: globals.serviceworker } },
-  { files: ['scripts/**', 'tests/**', '*.mjs'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
+  { files: ['netlify/**'], languageOptions: { globals: globals.node } },
+  { files: ['scripts/**', 'tests/**', '*.mjs'], languageOptions: { globals: { ...globals.node, ...globals.browser, ExtendableEvent: false } } },
 ];

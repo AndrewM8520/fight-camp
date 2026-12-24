@@ -7,7 +7,7 @@ The app I track my Muay Thai, lifting, food, habits and Russian in. It's a web
 app that lives on my phone's home screen, works with no signal, and syncs with
 my laptop. Every day I track something, a flower opens on that week's garland.
 
-![Today, Progress and Russian, with made-up data](docs/images/screens.png)
+![Today, a gym session and the round timer, with made-up data](docs/images/screens.png)
 
 ## Why
 
@@ -25,10 +25,24 @@ Here, each week is one:
   all in one day is a full bloom, and a planned rest day counts as training.
 - **Points and armbands.** Sessions, meals and habits earn points, and points
   earn the next armband, from white to red.
-- **The road to the fight.** 13 milestones, with dates projected from my own
-  recent rate.
-- **Russian.** 375 cards on spaced repetition, the alphabet, and a chat partner
-  who corrects one mistake at a time.
+- **Nothing is ever lost.** A missed day takes nothing away, and any past day
+  can still be filled in.
+
+What it tracks:
+
+- **Gym sessions.** Weight and reps for every set, with last time's numbers in
+  grey. Ticking a set accepts them. Each lift has its own chart and history.
+- **Food.** Split a batch of meal prep into portions once, then each lunch is
+  one tap, and it counts what's left. Claude can estimate a meal from a photo.
+- **Sleep and soreness.** A ten-second morning check-in, and what it says about
+  how I feel after short and long nights.
+- **Muay Thai.** Classes, a round timer with a bell, and a searchable notebook
+  for what my coach fixes.
+- **Russian.** Cards on spaced repetition, from hello to slang, checked against
+  how often words turn up in film dialogue. Plus the alphabet, and a chat
+  partner who corrects one mistake at a time.
+- **Alerts.** A morning check-in, the day's training, an evening nudge and a
+  Sunday recap. They skip anything that's already logged.
 
 ```mermaid
 flowchart LR
@@ -40,19 +54,23 @@ flowchart LR
     D <--> M[Three-way merge]
     M <--> F[(Firestore)]
     F <--> O[Your other device]
+    D -->|next week's alerts| N[Netlify function]
+    N -->|when it's time| P[Phone notification]
 ```
 
 There's no framework and no build step: the browser runs the files as they are.
+The only server code is two small functions that send the alerts.
 
 | Folder | What's in it |
 |---|---|
-| `app/js/core/` | The rules: the week, points, milestones, merging, card scheduling. No screen code, so they're tested in plain Node |
+| `app/js/core/` | The rules: the week, points, gym history, alerts, merging, card scheduling. No screen code, so they're tested in plain Node |
 | `app/js/ui/` | The screens, the drawings and the celebrations |
-| `app/js/services/` | Saving, photos, sign-in, sync, Claude and speech |
+| `app/js/services/` | Saving, photos, sign-in, sync, alerts, Claude and sound |
 | `app/js/data/` | The Russian deck and alphabet |
-| `app/sw.js` | Keeps the app on the device so it opens offline |
+| `app/sw.js` | Keeps the app on the device so it opens offline, and shows alerts |
+| `netlify/` | Stores the alerts each device asks for and sends them on time |
 | `scripts/` | Local server, version stamp, icons and screenshots |
-| `tests/` | Unit tests, and browser tests against a fake Firestore |
+| `tests/` | Unit tests, and browser tests against a fake Firestore and push service |
 
 ## Getting started
 
@@ -63,15 +81,15 @@ git clone https://github.com/AndrewM8520/fight-camp.git
 cd fight-camp
 npm ci
 npm start              # http://localhost:8080, with no accounts needed
-npm run check          # lint, version stamp and 51 unit tests, a few seconds
-npm run test:browser   # 25 tests in Chrome, under a minute
+npm run check          # lint, version stamp and 80 unit tests, a few seconds
+npm run test:browser   # 42 tests in Chrome, about a minute
 ```
 
 After changing anything in `app/`, run `npm run stamp`. It writes a new version
 into `sw.js`, which is how installed copies find out there's an update. CI fails
 if it's been forgotten.
 
-Putting it online, sync, the Claude features and backups are in
+Putting it online, sync, alerts, the Claude features and backups are in
 [docs/setup.md](docs/setup.md).
 
 ## Design decisions
@@ -80,10 +98,13 @@ Putting it online, sync, the Claude features and backups are in
 [less likely to carry on](https://www.insead.edu/faculty-research/publications/journal-articles/or-track-how-broken-streaks-affect-consumer),
 so flowers and points only ever add up. The run of days is shown but nothing
 depends on it, any past day can still be filled in, and a hectic week can switch
-to a smaller plan that counts as a good week. The Russian streak has saved days
-off. In the first version those had a bug: a day off covered a missed day, then
-the next time the app was opened the streak was reset anyway. There's a test for
-that now.
+to a smaller plan that counts as a good week. Russian had its own streak, badges
+and missions in the first version. Now it earns points like everything else.
+
+**The phone decides what the alerts say.** The app works out its next week of
+alerts from the logs and sends the server only that list, again after every
+change. So the evening nudge disappears once something is logged, and the server
+never needs to read the logs (`app/js/core/alerts.js`, `netlify/alerts-core.mjs`).
 
 **Points are worked out, not stored.** Everything is recalculated from the logs
 each time. Two devices can't disagree about the total, deleting a mistake takes
@@ -115,8 +136,10 @@ could be saved, so they now have their own database on the device.
   only its notes can be edited in the app.
 - The Claude key is kept in the browser and in the synced copy. That's fine for
   my own app with a locked database, but not for one with other users.
-- There are no push notifications, because those need a server. It makes a
-  repeating calendar reminder instead.
+- Alerts go out every ten minutes, not on the minute. Checking more often would
+  use up Netlify's free allowance. If I log something with no signal, that
+  evening's nudge can still arrive.
+- Photo estimates of meals are rough. The numbers can be changed before saving.
 - The armband colours are the app's own. Gyms grade differently.
 - All the logs sync as one document, which Firestore limits to 1 MB.
 
@@ -124,7 +147,7 @@ could be saved, so they now have their own database on the device.
 
 Claude (through Claude Code) wrote the code, the tests and the drawings, and
 looked up the research. I decided what the app tracks, and chose the garland
-look, the armband ranks and what to cut from the first version.
+look, the armband ranks, the alerts and what to cut.
 
 ## Licence
 

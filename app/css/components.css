@@ -52,13 +52,21 @@ fieldset { padding: 0; border: 0; }
 legend { padding: 0 0 0.4rem; color: var(--mist); font-size: var(--size-m); }
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; align-items: end; }
 .inline-form { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; }
-.inline-field { flex: 1 1 9rem; }
+.field-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.check { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; color: var(--jasmine); font-size: 1rem; line-height: 1.35; cursor: pointer; }
+.check input { flex: none; width: 1.5rem; height: 1.5rem; min-height: 0; padding: 0; accent-color: var(--marigold); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .chip { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.4rem 0.95rem; border-radius: 1.4rem; background: var(--leaf-raised); color: var(--jasmine); font-size: var(--size-m); cursor: pointer; }
 .chip input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; opacity: 0; }
-.chip:has(:checked) { background: var(--marigold); color: var(--leaf-deep); font-weight: 600; }
+.chip .icon { width: 1.125rem; height: 1.125rem; margin: 0 0.4rem 0 -0.2rem; stroke-width: 2.4; }
+.chip small { margin-left: 0.5rem; opacity: 0.8; }
+.chip--out { background: var(--leaf-deep); color: var(--mist); }
+.chip:has(:checked), .chip[aria-pressed="true"] { background: var(--marigold); color: var(--leaf-deep); font-weight: 600; }
 .chip:has(:focus-visible) { outline: 3px solid var(--marigold-light); outline-offset: 2px; }
+
+.chips--row { flex-wrap: nowrap; gap: 0.25rem; }
+.chips--row .chip { flex: 1 1 auto; justify-content: center; padding-inline: 0.3rem; }
 
 details { border-top: 1px solid var(--leaf-raised); }
 details[open] { display: grid; gap: 0.75rem; }
@@ -72,6 +80,8 @@ progress::-webkit-progress-value { border-radius: 0.3125rem; background: var(--m
 progress::-moz-progress-bar { border-radius: 0.3125rem; background: var(--marigold); }
 .meter { display: grid; gap: 0.4rem; }
 .meter-text { display: flex; justify-content: space-between; gap: 1rem; color: var(--mist); font-size: var(--size-m); }
+.meter--small .meter-text { font-size: var(--size-s); gap: 0.35rem; }
+.meter--small progress { height: 0.4rem; }
 .meter-text b { color: var(--jasmine); font: 600 1.0625rem/1 var(--display); }
 
 .rows li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 0; border-top: 1px solid var(--leaf-raised); }
@@ -80,6 +90,7 @@ progress::-moz-progress-bar { border-radius: 0.3125rem; background: var(--marigo
 .rows b { font-weight: 600; }
 .rows small { display: block; color: var(--mist); }
 .rows time, .rows li > span + span { color: var(--mist); font-size: var(--size-m); white-space: nowrap; }
+.row-main { flex: 1; min-width: 0; padding: 0; text-align: left; overflow-wrap: anywhere; }
 .rows .round { margin-right: -0.75rem; }
 
 /* ----- flowers and armbands ----- */

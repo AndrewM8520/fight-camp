@@ -13,7 +13,7 @@ const MAX_ATTEMPTS = 4;
 
 let timer = null, syncing = false, again = false, lastSyncAt = 0;
 export let status = { text: 'Not set up', tone: 'idle' };
-const listeners = { status: [], pulled: [], photos: [] };
+const listeners = { status: [], pulled: [], photos: [], done: [] };
 export function onSync(event, fn) { listeners[event].push(fn); }
 const emit = event => listeners[event].forEach(fn => fn());
 
@@ -29,6 +29,8 @@ export function showIdleStatus() {
 const isOn = () => !!data.firebaseConfig;
 export const isStale = () => isOn() && !syncing && Date.now() - lastSyncAt > 15000;
 export const hasUnsent = () => isOn() && timer !== null;
+// This device has seen the other one's changes since it opened, or there's no other one
+export const isUpToDate = () => !isOn() || lastSyncAt > 0;
 
 function docUrl(path = DOC_PATH, extra = '') {
   const { projectId, apiKey } = data.firebaseConfig;
@@ -142,6 +144,7 @@ async function syncOnce() {
   lastSyncAt = Date.now();
   setStatus(failed ? `Synced, but ${failed} photo${failed > 1 ? 's' : ''} still to upload` : 'Synced ' + clock(lastSyncAt), failed ? 'busy' : 'good');
   if (pulled && remote) emit('pulled');
+  emit('done');
   downloadPhotos();
   return true;
 }

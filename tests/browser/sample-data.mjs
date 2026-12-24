@@ -1,4 +1,5 @@
-// Made-up data in the shape the first version of the app saved, relative to a fixed day
+// Made-up data, relative to a fixed day. sampleData() is the shape the first version of the
+// app saved. recentData() adds what later versions save on top of it.
 import { addDays, weekday } from '../../app/js/lib/dates.js';
 
 export const TODAY = '2026-11-19'; // a Thursday
@@ -31,5 +32,40 @@ export function sampleData() {
   }
   // Logging a planned session from its block ticks the block too
   for (const { date, block } of [...d.lifts, ...d.mt, ...d.cardio]) d.blockDone[date] = [...new Set([...(d.blockDone[date] || []), block])];
+  return d;
+}
+
+const PLATES = { 'Bench press': 52.5, 'Barbell row': 45, 'Overhead press': 30, Squat: 70, 'Romanian deadlift': 60 };
+const gymDay = (date, block, exercises, step) => exercises.map(exercise => {
+  const kg = PLATES[exercise] + step * 1.25;
+  return { exercise, weight: kg, date, block, isPR: true, sets: [8, 8, step % 2 ? 8 : 6].map(reps => ({ kg, reps })) };
+});
+
+export function recentData() {
+  const d = { ...sampleData(), introSeen: true };
+  // The last six weeks have whole sessions, with the reps of every set
+  const whole = [6, 5, 4, 3, 2, 1].flatMap((week, step) => {
+    const tuesday = addDays(TODAY, 5 - 7 * week);
+    return [...gymDay(tuesday, 'Upper A', ['Bench press', 'Barbell row', 'Overhead press'], step), ...gymDay(addDays(tuesday, 3), 'Lower', ['Squat', 'Romanian deadlift'], step)];
+  }).filter(l => l.date < TODAY);
+  const days = new Set(whole.map(l => l.date));
+  d.lifts = [...whole, ...d.lifts.filter(l => !days.has(l.date))].sort((a, b) => b.date.localeCompare(a.date));
+  for (const { date, block } of whole) d.blockDone[date] = [...new Set([...(d.blockDone[date] || []), block])];
+  d.meals = [
+    { id: 'm1', name: 'Work lunch', kcal: 640, protein: 48, carbs: 68, fat: 18, left: 3, batch: 5 },
+    { id: 'm2', name: 'Oats and whey', kcal: 520, protein: 38, carbs: 62, fat: 11, left: null, batch: 1 },
+    { id: 'm3', name: 'Chilli', kcal: 590, protein: 44, carbs: 51, fat: 21, left: 0, batch: 6 },
+  ];
+  d.food.unshift({ date: TODAY, name: 'Oats and whey', kcal: 520, protein: 38, carbs: 62, fat: 11, mealId: 'm2', portion: 1 });
+  d.checkins = Object.fromEntries(Array.from({ length: 24 }, (_, i) => i + 1).filter(i => i % 9).map(i => {
+    const sleep = [7.5, 6, 8, 7, 5.5, 8.5, 7][i % 7];
+    return [addDays(TODAY, -i), { sleep, feel: sleep >= 8 ? 5 : sleep >= 7 ? 4 : 2, sore: i % 3 ? [] : [['Shins', 'Calves'], ['Shoulders']][i % 2] }];
+  }));
+  d.checkins[TODAY] = { sleep: 7.5, feel: 4, sore: ['Shins'] };
+  d.techniques = [
+    { id: 't1', name: 'Switch kick', tag: 'Kicks', note: 'Small switch, hands stay up. Land back in stance.' },
+    { id: 't2', name: 'Long guard', tag: 'Defence', note: 'Lead arm straight, chin behind the shoulder.' },
+    { id: 't3', name: 'Teep to the hip', tag: 'Teeps', note: 'Chamber higher than feels natural.' },
+  ];
   return d;
 }

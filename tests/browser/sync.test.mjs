@@ -21,9 +21,9 @@ async function syncNow({ page, tab }) {
 }
 async function addMeal({ page, tab }, name) {
   await tab('today');
-  await page.click('#view-today [data-action=log-food]');
-  await page.fill('#mealName', name);
-  await page.fill('#mealKcal', '400');
+  await page.click('#view-today .button[data-action=log-food]');
+  await page.fill('#foodForm [name=name]', name);
+  await page.fill('#foodForm [name=kcal]', '400');
   await page.click('#foodForm button:not([type])');
 }
 

@@ -23,6 +23,9 @@ export function show(target, content) {
   return el;
 }
 
+// Sets an attribute only if there's a value: html`<option ${attr('selected', isMine)}>`
+export const attr = (name, on) => (on ? new SafeHTML(name) : '');
+
 export function append(target, content) {
   const el = typeof target === 'string' ? $(target) : target;
   el.insertAdjacentHTML('beforeend', content.text);

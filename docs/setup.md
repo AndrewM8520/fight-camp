@@ -1,11 +1,11 @@
 # Setting it up
 
 The app works on its own as soon as it's open: everything is saved on that device. Sync,
-the meal estimates and the Russian chat are optional.
+alerts, the meal estimates and the Russian chat are optional.
 
 ## Put it online
 
-Any static host works. On Netlify:
+Any static host works for everything except alerts, which need Netlify. On Netlify:
 
 1. Add new project, Import an existing project, and pick your copy of this repository.
 2. Leave the build settings alone. `netlify.toml` has them: it runs the tests, then
@@ -52,11 +52,37 @@ keep other people out. `users/andrew` is the document the app writes to (`DOC_PA
 The `apiKey` inside a Firebase web config isn't a secret. It only says which project to
 talk to.
 
+## Alerts
+
+These work on the published Netlify site, with nothing to set up there. On each phone or
+laptop that should get them:
+
+1. On an iPhone, open the app from its home-screen icon. Safari itself can't get alerts.
+2. More, Alerts, Turn on for this device, and allow notifications.
+3. Send a test. It should show within a few seconds.
+
+Pick which ones you want, and when, in the same place. With sync on, those choices are
+shared by all your devices.
+
+How it works: the app sends its next seven days of alerts to `/api/alerts`, and a scheduled
+function sends each one when it's due. The server keeps that list and the address your
+phone's push service gave it, under a random id, in Netlify Blobs. Both are deleted when you
+turn alerts off on your last device, or two weeks after the app was last opened. The keys it
+signs with are made the first time it's used.
+
+The function runs every ten minutes. By Netlify's published rates that should take a small
+part of the free plan's 300 credits a month, but a free site is paused when they run out, so
+check Usage in Netlify after the first week. Each push to `main` also uses 15 credits.
+
+If alerts stop: check notifications are allowed in the phone's settings, then turn them off
+and on again under More. The function log is under Logs, Functions, `send-alerts`.
+
 ## Claude
 
 Meal estimates and the Russian chat call Claude from your browser with your own API key.
 Make one at [platform.claude.com](https://platform.claude.com), set a monthly spend limit
-for the account, and paste the key in under More.
+for the account, and paste the key in under More. They use Claude Haiku 5.5, and a photo
+estimate should cost well under a cent.
 
 ## Backups
 

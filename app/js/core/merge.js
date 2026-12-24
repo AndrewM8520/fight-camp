@@ -58,7 +58,7 @@ function mergeArrays(base, local, remote, preferRemote) {
   return hasIds ? mergeById(baseItems, local, remote, preferRemote) : mergeEntries(baseItems, local, remote);
 }
 
-// Key dates and photos: merged record by record, so an edit on one device and an add on
+// Photos, saved meals and techniques: merged record by record, so an edit on one device and an add on
 // the other both land
 function mergeById(base, local, remote, preferRemote) {
   const byId = items => new Map(items.map(x => [x.id, x]));

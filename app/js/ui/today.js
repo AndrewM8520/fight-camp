@@ -1,16 +1,17 @@
 // The Today screen, and the sheet for filling in any single day
 import { $, html, show } from '../lib/dom.js';
-import { onAction, onChange } from '../lib/actions.js';
-import { todayISO, addDays, weekStart, weekDates, daysBetween, formatWeekday, formatFull, formatShort, relativeDay } from '../lib/dates.js';
+import { onAction } from '../lib/actions.js';
+import { todayISO, addDays, weekStart, weekDates, daysBetween, formatWeekday, formatFull } from '../lib/dates.js';
 import { data, save } from '../services/store.js';
 import { blocksFor, blockLabel, isBusyWeek, HABITS, MINIMUM, FULL } from '../core/plan.js';
 import { weekCounts, meets, remaining } from '../core/week.js';
 import { flowerState, dayJobs } from '../core/game.js';
-import { dailyTargets } from '../core/nutrition.js';
-import { milestones, measure, roadState, fightMonth } from '../core/road.js';
+import { describeSets } from '../core/gym.js';
 import { garland, flower, icon, armband } from './art.js';
 import { addView, onRender, commit, openDialog, render } from './app.js';
-import { milestoneReached } from './celebrate.js';
+import { setBlock, doneBlocks, loggedFor } from './entries.js';
+import { foodPanel } from './food.js';
+import { checkinCard } from './checkin.js';
 
 const COMEBACK_DAYS = 3;
 let gap = 0;       // days since the app was last opened, on any device
@@ -19,13 +20,6 @@ let dayOpen = null; // the day showing in the day sheet
 // ----- changes -----
 
 const ticksFor = iso => ((data.habits ||= {})[iso] ||= {});
-const doneBlocks = iso => data.blockDone?.[iso] || [];
-
-export function setBlock(name, iso, done) {
-  const others = doneBlocks(iso).filter(n => n !== name);
-  data.blockDone = { ...data.blockDone, [iso]: done ? [...others, name] : others };
-}
-
 const setTick = (key, iso, on) => { ticksFor(iso)[key] = on; };
 
 function toggleBlock(name, iso) {
@@ -92,12 +86,12 @@ function blockRow(block, iso) {
       <div class="buttons"><button class="button ${rested ? 'button--quiet' : ''}" data-action="rest" data-iso="${iso}" aria-pressed="${rested}">${icon(rested ? 'tick' : 'rest')}${rested ? 'Rested' : 'Mark as rested'}</button></div>
     </div>`;
   }
-  const done = doneBlocks(iso).includes(block.name);
+  const done = doneBlocks(iso).includes(block.name), logged = loggedFor(block.name, iso), sets = logged.filter(l => l.exercise);
   return html`<div class="block ${done ? 'block--done' : ''}">
-    <h3>${label}</h3><p>${block.detail}</p>
+    <h3>${label}</h3>${sets.length ? html`<ul class="lifted">${sets.map(l => html`<li><b>${l.exercise}</b> ${describeSets(l)}</li>`)}</ul>` : html`<p>${block.detail}</p>`}
     <div class="buttons">
       <button class="button ${done ? 'button--quiet' : ''}" data-action="block" data-name="${block.name}" data-iso="${iso}" aria-pressed="${done}">${icon('tick')}${done ? 'Done' : 'Mark done'}</button>
-      <button class="button button--quiet" data-action="log-block" data-kind="${block.kind}" data-name="${block.name}" data-iso="${iso}">Add details</button>
+      <button class="button button--quiet" data-action="log-block" data-kind="${block.kind}" data-name="${block.name}" data-iso="${iso}">${logged.length ? 'Edit details' : block.kind === 'lift' ? 'Log sets' : 'Add details'}</button>
     </div>
   </div>`;
 }
@@ -109,13 +103,6 @@ function habitRow(ledger, iso) {
     <button class="habit" data-action="habit" data-key="${h.key}" data-iso="${iso}" aria-pressed="${!!ticks[h.key]}">
       <span class="habit-face">${icon(h.icon)}</span><span>${h.label}</span><small>${lastSeven(h.key)} of 7</small>
     </button>`)}</div>`;
-}
-
-function foodMeters(day, targets) {
-  const meter = (label, value, target, unit) => html`<div class="meter">
-    <div class="meter-text"><span>${label}</span><span><b>${Math.round(value).toLocaleString()}</b> of ${target.toLocaleString()} ${unit}</span></div>
-    <progress max="${target}" value="${Math.min(value, target)}" aria-label="${label}"></progress></div>`;
-  return html`${meter('Energy', day?.kcal || 0, targets.kcal, 'kcal')}${meter('Protein', day?.protein || 0, targets.protein, 'g')}`;
 }
 
 function weekPanel(ledger, today) {
@@ -135,38 +122,6 @@ function weekPanel(ledger, today) {
     <button class="link" data-action="busy-week">${busy ? 'Go back to the full plan' : 'Hectic week? Switch to the minimum plan'}</button>`;
 }
 
-function roadPanel(today) {
-  const road = roadState(data);
-  const all = milestones(data.profile);
-  const next = all.filter(m => m.kind !== 'fight' && !road.done[m.id]).slice(0, 2);
-  const fight = measure(all.at(-1), data, today);
-  const controls = m => m.kind !== 'manual' || road.done[m.id] ? '' : html`<div class="buttons">
-    ${m.dated ? html`<label class="inline-field"><span>Date</span><input type="date" value="${road.dates[m.id] || ''}" data-change="road-date" data-id="${m.id}"></label>` : ''}
-    <button class="button button--quiet button--small" data-action="milestone" data-id="${m.id}">${icon('tick')}Done</button></div>`;
-  return html`<div class="panel-head"><h2>Road to the fight</h2><span class="tag">${fight.label}</span></div>
-    ${next.length ? next.map(m => {
-      const r = measure(m, data, today);
-      return html`<div class="milestone"><div class="milestone-top">${icon(m.icon)}<h3>${m.name}</h3><span>${r.label}</span></div>
-        ${m.kind === 'manual' ? '' : html`<progress max="1" value="${r.progress}" aria-label="${m.name}"></progress>`}
-        ${r.note ? html`<p class="note">${r.note}</p>` : ''}${controls(m)}</div>`;
-    }) : html`<p class="note">Every milestone is done. Go and win the fight.</p>`}
-    <details><summary>All ${all.length} milestones, ${all.filter(m => road.done[m.id]).length} done</summary>
-      <ol class="ladder">${all.map(m => html`<li class="${road.done[m.id] ? 'ladder--done' : ''}">
-        ${icon(road.done[m.id] ? 'tick' : m.icon)}<span>${m.name}</span>
-        ${m.kind === 'fight' ? html`<label><span class="sr-only">Fight date</span><input type="date" value="${road.fightDate}" data-change="road-date" data-id="fight"></label>`
-          : road.done[m.id] ? html`<small>${formatShort(road.done[m.id])}</small>${m.kind === 'manual' ? html`<button class="link" data-action="milestone" data-id="${m.id}">Undo</button>` : ''}`
-          : html`<small>${measure(m, data, today).label}</small>`}</li>`)}</ol>
-    </details>`;
-}
-
-function keyDates(today) {
-  const upcoming = (data.assessments || []).filter(a => a.due >= today).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 3);
-  if (!upcoming.length) return '';
-  return html`<section class="panel"><h2>Key dates</h2><ul class="rows">${upcoming.map(a => html`<li>
-    <span><b>${a.subject}</b>${a.type ? ` ${a.type}` : ''}<small>${[formatShort(a.due), a.time, a.location].filter(Boolean).join(', ')}</small></span>
-    <span>${relativeDay(a.due, today)}</span></li>`)}</ul></section>`;
-}
-
 function notices(summary, today) {
   if (gap >= COMEBACK_DAYS && data.comebackDismissed !== today) {
     return html`<section class="panel panel--notice"><h2>Good to see you</h2>
@@ -175,7 +130,7 @@ function notices(summary, today) {
   }
   if (!data.introSeen && summary.flowers > 0) {
     return html`<section class="panel panel--notice"><h2>Your garland has already started</h2>
-      <p>Everything you've logged so far counts: ${summary.flowers} flowers, ${summary.points.toLocaleString()} points and the ${summary.armband.band.name.toLowerCase()} armband. Fighters wear a garland into the ring. This one is yours to build until ${fightMonth(data)}.</p>
+      <p>Everything you've logged so far counts: ${summary.flowers} flowers, ${summary.points.toLocaleString()} points and the ${summary.armband.band.name.toLowerCase()} armband. Fighters wear a garland into the ring. This one is yours to build.</p>
       <div class="buttons"><button class="button" data-action="dismiss-intro">Got it</button></div></section>`;
   }
   return '';
@@ -196,14 +151,12 @@ function renderToday(summary) {
       ${run >= 2 ? html`<span class="run"><b>${run}</b><small>days in a row</small></span>` : ''}</button>
     ${notices(summary, today)}
     <div class="columns"><div>
+      ${checkinCard(today)}
       <section class="panel panel--main"><div class="panel-head"><h2>Train</h2>${jobMark(todayJobs.train)}</div>${blocksFor(data, today).map(b => blockRow(b, today))}</section>
-      <section class="panel"><div class="panel-head"><h2>Food</h2>${jobMark(todayJobs.food)}</div>${foodMeters(ledger.get(today), dailyTargets(data))}
-        <button class="button button--quiet" data-action="log-food">${icon('plus')}Add a meal</button></section>
-      <section class="open-section"><div class="panel-head"><h2>Habits</h2>${jobMark(todayJobs.habits)}</div>${habitRow(ledger, today)}</section>
+      <section class="panel"><div class="panel-head"><h2>Food</h2>${jobMark(todayJobs.food)}</div>${foodPanel(ledger.get(today), today)}</section>
     </div><div>
+      <section class="open-section"><div class="panel-head"><h2>Habits</h2>${jobMark(todayJobs.habits)}</div>${habitRow(ledger, today)}</section>
       <section class="panel">${weekPanel(ledger, today)}</section>
-      <section class="panel">${roadPanel(today)}</section>
-      ${keyDates(today)}
     </div></div>`);
 }
 
@@ -222,9 +175,9 @@ function renderDay({ ledger }) {
   show('dayBody', html`
     <div class="day-state">${flower({ none: iso === todayISO() ? 'bud' : 'leaf' }[flowerState(day)] || flowerState(day), 'flower--big')}</div>
     <div class="panel-head"><h3>Train</h3>${jobMark(jobs.train)}</div>${blocksFor(data, iso).map(b => blockRow(b, iso))}
-    <div class="panel-head"><h3>Food</h3>${jobMark(jobs.food)}</div>${foodMeters(day, dailyTargets(data))}
-    <button class="button button--quiet" data-action="log-food" data-iso="${iso}">${icon('plus')}Add a meal</button>
-    <div class="panel-head"><h3>Habits</h3>${jobMark(jobs.habits)}</div>${habitRow(ledger, iso)}`);
+    <div class="panel-head"><h3>Food</h3>${jobMark(jobs.food)}</div>${foodPanel(day, iso)}
+    <div class="panel-head"><h3>Habits</h3>${jobMark(jobs.habits)}</div>${habitRow(ledger, iso)}
+    ${checkinCard(iso)}`);
 }
 
 export function installToday() {
@@ -239,21 +192,7 @@ export function installToday() {
       const monday = weekStart(todayISO()), busy = isBusyWeek(data, todayISO());
       commit(() => { data.busyWeek = busy ? null : monday; }, { message: busy ? 'Back to the full plan' : 'Minimum plan until Monday' });
     },
-    milestone: el => {
-      const road = roadState(data), { id } = el.dataset, done = !road.done[id];
-      commit(() => { if (done) road.done[id] = todayISO(); else delete road.done[id]; }, { quiet: true });
-      if (done) milestoneReached(milestones(data.profile).find(m => m.id === id).name);
-    },
     'dismiss-comeback': () => commit(() => { data.comebackDismissed = todayISO(); }, { quiet: true }),
     'dismiss-intro': () => commit(() => { data.introSeen = true; }, { quiet: true }),
-  });
-  onChange({
-    'road-date': el => {
-      const road = roadState(data), { id } = el.dataset;
-      commit(() => {
-        if (id === 'fight') road.fightDate = el.value || road.fightDate;
-        else if (el.value) road.dates[id] = el.value; else delete road.dates[id];
-      }, { message: 'Date saved' });
-    },
   });
 }

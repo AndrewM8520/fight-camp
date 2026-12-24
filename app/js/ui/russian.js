@@ -1,15 +1,15 @@
-// The Russian screen: cards, alphabet and chat practice
-import { $, html, show, append } from '../lib/dom.js';
+// Russian, inside the Practice screen: cards, alphabet and chat. Practice counts towards the
+// day's flower and points like everything else.
+import { $, html, show, append, attr } from '../lib/dom.js';
 import { onAction, onChange, onSubmit } from '../lib/actions.js';
 import { todayISO } from '../lib/dates.js';
-import { data, save } from '../services/store.js';
+import { data } from '../services/store.js';
 import * as ru from '../core/russian.js';
 import { RU_ALPHABET } from '../data/ru-alphabet.js';
 import { askClaude, getKey } from '../services/claude.js';
 import { speak, russianVoices, savedVoice, chooseVoice, onVoices } from '../services/speech.js';
-import { flower, icon } from './art.js';
-import { addView, commit, render, currentView } from './app.js';
-import { toastEach, dropPetals } from './celebrate.js';
+import { icon } from './art.js';
+import { commit, render } from './app.js';
 
 let section = 'cards';
 let card = null, flipped = false, direction = 'ru-en';
@@ -47,25 +47,18 @@ ${CHAT_RULES}
 };
 const chatMode = () => (CHAT_MODES[ru.stats(data).chatMode] ? ru.stats(data).chatMode : 'friend');
 
-function reward(events) {
-  if (!events.length) return;
-  toastEach(events.map(e => e.text));
-  if (events.some(e => e.type === 'badge' || e.type === 'habit')) dropPetals(14);
+// Taps come quickly here, so only the first of the day and the ticked habit speak up
+function practise(change) {
+  let ticked = false;
+  commit(() => { ticked = change(); }, { message: () => ticked && 'Russian habit ticked', hushed: true });
 }
 
 // ----- drawing -----
 
 function header(today) {
-  const s = ru.stats(data), xp = s.xp[today] || 0, live = ru.streakIsLive(s, today);
-  return html`<section class="panel panel--main"><div class="stats">
-      <div><b>${live ? s.streak : 0}</b><small>${live || !s.longestStreak ? 'days in a row' : 'days, start again today'}</small></div>
-      <div><b>${xp}</b><small>of ${ru.DAILY_XP_GOAL} XP today</small></div>
-      <div><b>${s.freezes}</b><small>${s.freezes === 1 ? 'day off saved' : 'days off saved'}</small></div></div>
-    <progress max="${ru.DAILY_XP_GOAL}" value="${Math.min(xp, ru.DAILY_XP_GOAL)}" aria-label="XP today"></progress>
-    <ul class="missions">${ru.MISSIONS.map(m => {
-      const count = Math.min(m.target, ru.missionProgress(data, m.id, today)), done = count >= m.target;
-      return html`<li class="${done ? 'missions--done' : ''}">${flower(done ? 'open' : 'bud')}<span>${m.title}</span><small>${done ? `+${m.xp} XP` : `${count} of ${m.target}`}</small></li>`;
-    })}</ul></section>`;
+  const done = Math.min(ru.DAILY_XP_GOAL, ru.stats(data).xp[today] || 0), ticked = !!data.habits?.[today]?.russian;
+  return html`<section class="panel"><div class="meter"><div class="meter-text"><span>Today's practice</span><span>${ticked ? 'Habit ticked' : `${Math.round(done / ru.DAILY_XP_GOAL * 100)}% of the way to the habit`}</span></div>
+    <progress max="${ru.DAILY_XP_GOAL}" value="${ticked ? ru.DAILY_XP_GOAL : done}" aria-label="Today's Russian practice"></progress></div></section>`;
 }
 
 function cardPanel(today) {
@@ -88,11 +81,9 @@ function cardPanel(today) {
       ${flipped ? html`<div class="grades">${[['again', 'Again'], ['hard', 'Hard'], ['good', 'Good'], ['easy', 'Easy']].map(([g, label]) => html`<button class="button grade--${g}" data-action="grade" data-grade="${g}">${label}</button>`)}</div>`
         : html`<button class="button" data-action="flip">Show the answer</button>`}`;
   }
-  const s = ru.stats(data), partnerFirst = s.focus === 'gf';
   return html`<section class="panel"><p class="flash-count"><span>${left.newToday + left.reviewsToday ? `${left.newToday} new and ${left.reviewsToday} to review today` : 'Nothing left today'}</span><span>${counts.known} known of ${counts.total}</span></p>${face}</section>
     <section class="panel"><details><summary>Deck settings</summary>
-      <label>Direction<select data-change="card-direction"><option value="ru-en" ${direction === 'ru-en' ? html`selected` : ''}>Russian to English (reading)</option><option value="en-ru" ${direction === 'en-ru' ? html`selected` : ''}>English to Russian (recall)</option></select></label>
-      <label>New cards<select data-change="card-focus"><option value="all">Most common words first</option><option value="gf" ${partnerFirst ? html`selected` : ''}>Partner phrases first</option></select></label>
+      <label>Direction<select data-change="card-direction"><option value="ru-en" ${attr('selected', direction === 'ru-en')}>Russian to English (reading)</option><option value="en-ru" ${attr('selected', direction === 'en-ru')}>English to Russian (recall)</option></select></label>
       <label>Voice on this device<select data-change="voice" id="voicePicker"></select></label>
       <p class="note" id="voiceHint" hidden>For a much more natural voice on iPhone: Settings, Accessibility, Spoken Content, Voices, Russian, then download Milena (Enhanced) and reopen the app.</p>
       <button class="link" data-action="reset-cards">Reset card progress</button></details>
@@ -121,25 +112,25 @@ function chatMessage({ role, content }) {
   return html`<div class="message message--them">${content}${russian ? html`<button class="round" data-action="say" data-text="${russian}" aria-label="Hear the Russian">${icon('sound')}</button>` : ''}</div>`;
 }
 
-const badgePanel = () => html`<section class="panel"><h2>Badges</h2><ul class="badges">${ru.BADGES.map(b => {
-  const earned = !!ru.stats(data).achievements[b.id];
-  return html`<li class="${earned ? '' : 'badges--later'}">${flower(earned ? 'full' : 'bud')}<b>${b.name}</b><small>${b.desc}</small></li>`;
-})}</ul></section>`;
-
-function renderRussian() {
+export function russianPanels() {
   const today = todayISO();
   if (!card && section === 'cards') card = ru.nextCard(data, today);
-  const typed = document.querySelector('[data-submit="chat"] input')?.value || '';
-  show('view-russian', html`<h1 class="page-title">Russian</h1><div class="columns"><div>${header(today)}
-      <div class="segments segments--big" role="group" aria-label="Practice">${[['cards', 'Cards'], ['alphabet', 'Alphabet'], ['chat', 'Chat']].map(([k, label]) => html`<button data-action="ru-section" data-section="${k}" aria-pressed="${k === section}">${label}</button>`)}</div>
-      ${{ cards: () => cardPanel(today), alphabet: () => alphabetPanel(today), chat: chatPanel }[section]()}</div><div>${badgePanel()}</div></div>`);
-  if (section === 'cards') fillVoices();
-  if (section === 'chat') {
-    $('chatLog').scrollTop = $('chatLog').scrollHeight;
-    const input = document.querySelector('[data-submit="chat"] input');
-    if (input) input.value = typed;
-  }
+  return html`<div>${header(today)}
+      <div class="segments" role="group" aria-label="Kind of practice">${[['cards', 'Cards'], ['alphabet', 'Alphabet'], ['chat', 'Chat']].map(([k, label]) => html`<button data-action="ru-section" data-section="${k}" aria-pressed="${k === section}">${label}</button>`)}</div></div>
+    <div>${{ cards: () => cardPanel(today), alphabet: () => alphabetPanel(today), chat: chatPanel }[section]()}</div>`;
 }
+
+// What the redraw would lose: the message you're typing, the voice list, your place in the chat
+const chatInput = () => document.querySelector('[data-submit="chat"] input');
+export const russianDrawn = {
+  before: () => chatInput()?.value || '',
+  after: typed => {
+    fillVoices();
+    if (section !== 'chat') return;
+    $('chatLog').scrollTop = $('chatLog').scrollHeight;
+    if (chatInput()) chatInput().value = typed;
+  },
+};
 
 function fillVoices() {
   const picker = $('voicePicker');
@@ -164,9 +155,7 @@ function flip() {
 function pickCard() { card = ru.nextCard(data, todayISO()); flipped = false; }
 
 function grade(el) {
-  let events = [];
-  commit(() => { events = ru.gradeCard(data, card[0], el.dataset.grade, todayISO()); pickCard(); }, { quiet: true });
-  reward(events);
+  practise(() => { const ticked = ru.gradeCard(data, card[0], el.dataset.grade, todayISO()); pickCard(); return ticked; });
 }
 
 async function sendMessage(form) {
@@ -183,25 +172,22 @@ async function sendMessage(form) {
     // The history has to start with one of your messages
     let recent = conversation.slice(-12);
     if (recent[0].role !== 'user') recent = recent.slice(1);
-    const reply = await askClaude({ system: CHAT_MODES[chatMode()].prompt, messages: recent, maxTokens: 400 });
+    const reply = await askClaude({ system: CHAT_MODES[chatMode()].prompt, messages: recent });
     if (conversation !== chat) return; // switched partner while waiting
     conversation.push({ role: 'assistant', content: reply || '(no reply)' });
-    let events = [];
-    commit(() => { events = ru.chatTurn(data, todayISO()); }, { quiet: true });
-    reward(events);
+    practise(() => ru.chatTurn(data, todayISO()));
   } catch (e) {
     if (conversation !== chat) return;
     conversation.pop();
     notice = `${e.message} Your message wasn't sent, so you can try again.`;
     render();
-    const again = document.querySelector('[data-submit="chat"] input');
+    const again = chatInput();
     if (again && !again.value) again.value = message;
   }
 }
 
 export function installRussian() {
-  addView('russian', renderRussian);
-  onVoices(() => { if (currentView() === 'russian') fillVoices(); });
+  onVoices(fillVoices);
   onAction({
     'ru-section': el => { section = el.dataset.section; render(); },
     flip, grade, 'say-card': sayCard,
@@ -210,8 +196,7 @@ export function installRussian() {
     letter: el => {
       const { letter } = el.dataset;
       speak(letter.split(' ')[0]);
-      const events = ru.tapLetter(data, letter, todayISO());
-      if (events.length) { save(); render(); reward(events); }
+      practise(() => ru.tapLetter(data, letter, todayISO()));
     },
     'chat-mode': el => {
       if (el.dataset.mode === chatMode()) return;
@@ -220,13 +205,12 @@ export function installRussian() {
       commit(() => { ru.stats(data).chatMode = el.dataset.mode; }, { quiet: true });
     },
     'reset-cards': () => {
-      if (!confirm("Reset every card to new? Your XP and streak stay, but this can't be undone.")) return;
+      if (!confirm("Reset every card to new? Your points stay, but this can't be undone.")) return;
       commit(() => { data.ruProgress = {}; pickCard(); }, { message: 'Cards reset' });
     },
   });
   onChange({
     'card-direction': el => { direction = el.value; flipped = false; render(); },
-    'card-focus': el => commit(() => { ru.stats(data).focus = el.value; pickCard(); }, { quiet: true }),
     voice: el => { chooseVoice(el.value); speak('Привет! Как дела?'); },
   });
   onSubmit({ chat: sendMessage });

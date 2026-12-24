@@ -1,15 +1,19 @@
-// The Progress screen: armband, the month's garland, weight, bench, logs and photos
+// The Progress screen: armband, the month's garland, strength, weight, sleep, logs, photos
 import { $, html, show } from '../lib/dom.js';
 import { onAction } from '../lib/actions.js';
 import { todayISO, formatShort, formatMonth, formatFull, localISO, toDate, weekday } from '../lib/dates.js';
 import { data } from '../services/store.js';
-import { flowerState, ARMBANDS, POINTS } from '../core/game.js';
-import { bestLift } from '../core/road.js';
+import { flowerState, dayJobs, ARMBANDS, POINTS } from '../core/game.js';
+import { sessions, describeSets } from '../core/gym.js';
 import { blockLabel } from '../core/plan.js';
 import { armband, flower, icon } from './art.js';
 import { weightChart } from './chart.js';
-import { addView, commit, render } from './app.js';
-import { addEntry, removeEntry, fillPhotos } from './log.js';
+import { addView, render } from './app.js';
+import { swapEntries } from './entries.js';
+import { editEntry, fillPhotos } from './log.js';
+import { macroText } from './food.js';
+import { recoveryPanel } from './checkin.js';
+import { strengthPanel, drawStrength } from './strength.js';
 
 let monthOffset = 0;
 let openLog = 'lifts';
@@ -17,13 +21,15 @@ const PAGE = 8;
 let shown = PAGE;
 
 const LOGS = {
-  lifts: { label: 'Lifts', empty: 'No lifts yet. Your first one sets the baseline.', row: l => [`${l.exercise} ${l.weight} kg`, l.isPR ? 'PR' : '', l.block && blockLabel(l.block)] },
+  lifts: { label: 'Gym', empty: 'No sessions yet. Your first one sets the baseline.', row: s => [s.block ? blockLabel(s.block) : 'Gym session', ...s.entries.map(l => `${l.exercise} ${describeSets(l)}${l.isPR ? ' (PR)' : ''}`)] },
   mt: { label: 'MT', empty: 'No sessions yet.', row: s => [`${s.duration || 0} min, effort ${s.intensity || '?'} of 10`, (s.components || []).join(', '), s.notes] },
   cardio: { label: 'Cardio', empty: 'No cardio yet.', row: c => [c.type || 'Cardio', [c.distance && `${c.distance} km`, c.duration && `${c.duration} min`, c.hr && `heart rate ${c.hr}`].filter(Boolean).join(', ')] },
-  food: { label: 'Meals', empty: 'No meals yet.', row: m => [m.name || 'Meal', `${m.kcal || 0} kcal, ${m.protein || 0} g protein`] },
+  food: { label: 'Meals', empty: 'No meals yet.', row: m => [m.name || 'Meal', macroText(m)] },
   weights: { label: 'Weight', empty: 'No weigh-ins yet.', row: w => [`${w.kg.toFixed(1)} kg`] },
 };
+// Newest first. A gym session is all the lifts of one block on one day.
 const newestFirst = name => {
+  if (name === 'lifts') return sessions(data.lifts);
   const entries = data[name] || [];
   return (name === 'weights' ? entries.toReversed() : [...entries]).sort((a, b) => b.date.localeCompare(a.date));
 };
@@ -35,7 +41,7 @@ function rankPanel({ points, armband: rank, flowers, fullBlooms }) {
     <progress max="1" value="${rank.progress}" aria-label="Progress to the next armband"></progress>
     <p class="note">${flowers} flowers strung, ${fullBlooms} in full bloom.</p>
     <details><summary>How points work</summary>
-      <p class="note">A Muay Thai class or a lift is ${POINTS.mt} points. A run, other cardio or a rest day is ${POINTS.run}. Meals, habits and weigh-ins are ${POINTS.meal} each. Doing training, food and habits in one day adds ${POINTS.fullBloom}, a minimum week adds ${POINTS.minimumWeek} and a full week ${POINTS.fullWeek} more. Nothing is ever taken away for a day you miss.</p>
+      <p class="note">A Muay Thai class or a lift is ${POINTS.mt} points. A run, other cardio or a rest day is ${POINTS.run}. Meals, habits, weigh-ins and check-ins are ${POINTS.meal} each. Russian earns up to ${POINTS.russianPerDay} a day. Doing training, food and habits in one day adds ${POINTS.fullBloom}, a minimum week adds ${POINTS.minimumWeek} and a full week ${POINTS.fullWeek} more. Nothing is ever taken away for a day you miss.</p>
       <ol class="bands">${ARMBANDS.map((b, i) => html`<li class="${i <= rank.level ? '' : 'bands--later'}">${armband(b.colours)}<span>${b.name}</span><small>${b.points.toLocaleString()}</small></li>`)}</ol>
       <p class="note">These are the app's own bands. Your gym decides the real ones.</p></details></section>`;
 }
@@ -64,22 +70,14 @@ function monthPanel(ledger, today) {
     <p class="note">${strung} ${strung === 1 ? 'flower' : 'flowers'} this month. Tap any day to fill in something you missed.</p></section>`;
 }
 
-function benchPanel() {
-  const best = bestLift(data, 'Bench press'), goal = data.profile.benchGoal;
-  return html`<section class="panel"><h2>Bench press</h2>${best === null
-    ? html`<p class="empty">Log a bench session and your best shows here.</p>`
-    : html`<div class="meter"><div class="meter-text"><span>${best >= goal ? 'Goal reached' : `${Math.round((goal - best) * 100) / 100} kg to go`}</span><span><b>${best}</b> of ${goal} kg</span></div>
-      <progress max="${goal}" value="${Math.min(best, goal)}" aria-label="Bench press"></progress></div>`}</section>`;
-}
-
 function logPanel() {
   const { empty, row } = LOGS[openLog];
   const entries = newestFirst(openLog);
-  return html`<section class="panel"><h2>Logs</h2>
+  return html`<section class="panel"><h2>Logs</h2><p class="note">Tap anything to change it.</p>
     <div class="segments" role="group" aria-label="Which log">${Object.entries(LOGS).map(([k, l]) => html`<button data-action="show-log" data-log="${k}" aria-pressed="${k === openLog}">${l.label}</button>`)}</div>
     ${entries.length ? html`<ul class="rows">${entries.slice(0, shown).map((entry, i) => {
       const [title, ...details] = row(entry);
-      return html`<li><span><b>${title}</b><small>${details.filter(Boolean).join('. ')}</small></span><time datetime="${entry.date}">${formatShort(entry.date)}</time>
+      return html`<li><button class="row-main" data-action="edit-entry" data-log="${openLog}" data-index="${i}"><b>${title}</b>${details.filter(Boolean).map(d => html`<small>${d}</small>`)}</button><time datetime="${entry.date}">${formatShort(entry.date)}</time>
         <button class="round" data-action="delete-entry" data-log="${openLog}" data-index="${i}" aria-label="Delete ${title}">${icon('close')}</button></li>`;
     })}</ul>${entries.length > shown ? html`<button class="link" data-action="more-log">Show more (${entries.length} in all)</button>` : ''}`
       : html`<p class="empty">${empty}</p>`}</section>`;
@@ -92,14 +90,15 @@ const photoPanel = () => html`<section class="panel"><h2>Progress photos</h2>
       <button class="round" data-action="delete-photo" data-id="${p.id}" aria-label="Delete photo from ${formatShort(p.date)}">${icon('close')}</button></figure>`)}</div></section>`;
 
 function renderProgress(summary) {
-  const today = todayISO();
+  const today = todayISO(), trained = iso => { const day = summary.ledger.get(iso); return !!day && !day.rest && dayJobs(day).train; };
   const root = show('view-progress', html`<h1 class="page-title">Progress</h1>
-    <div class="columns"><div>${rankPanel(summary)}${monthPanel(summary.ledger, today)}</div><div>
+    <div class="columns"><div>${rankPanel(summary)}${monthPanel(summary.ledger, today)}${strengthPanel()}</div><div>
       <section class="panel"><h2>Body weight</h2>
         <form class="inline-form" data-submit="quick-weight"><input name="kg" type="number" step="0.1" min="20" max="300" inputmode="decimal" placeholder="Today's weight in kg" aria-label="Today's weight in kg" required><button class="button button--small">Log</button></form>
-        <div id="weightChart"></div></section>
-      ${benchPanel()}${logPanel()}${photoPanel()}</div></div>`);
+        <div class="chart" id="weightChart"></div></section>
+      ${recoveryPanel(today, trained)}${logPanel()}${photoPanel()}</div></div>`);
   weightChart($('weightChart'), data.weights, data.profile.goalWeight, today);
+  drawStrength();
   fillPhotos(root);
 }
 
@@ -111,7 +110,8 @@ export function installProgress() {
     'more-log': () => { shown += 20; render(); },
     'delete-entry': el => {
       const list = el.dataset.log, entry = newestFirst(list)[Number(el.dataset.index)];
-      if (entry) commit(() => removeEntry(list, entry), { message: 'Deleted', undo: () => addEntry(list, entry) });
+      if (entry) swapEntries(list, entry.entries || [entry], [], { message: 'Deleted' });
     },
+    'edit-entry': el => editEntry(el.dataset.log, newestFirst(el.dataset.log)[Number(el.dataset.index)]),
   });
 }

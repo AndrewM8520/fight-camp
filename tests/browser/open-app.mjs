@@ -12,7 +12,7 @@ export async function startBrowser(folder) {
     closePages: () => Promise.all(browser.contexts().map(c => c.close())),
     close: async () => { await browser.close(); server.close(); },
     // data: an object to start from, or a string to store exactly as it is
-    async open({ data = null, day = TODAY, viewport = { width: 390, height: 844 }, serviceWorkers = 'block', prepare, ...options } = {}) {
+    async open({ data = null, day = TODAY, time = '17:30', viewport = { width: 390, height: 844 }, serviceWorkers = 'block', prepare, ...options } = {}) {
       const context = await browser.newContext({ viewport, timezoneId: 'Australia/Sydney', locale: 'en-AU', serviceWorkers, ...options });
       context.setDefaultTimeout(8000);
       await prepare?.(context);
@@ -21,7 +21,7 @@ export async function startBrowser(folder) {
       page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
       page.on('pageerror', e => problems.push(String(e)));
       page.on('dialog', d => d.accept());
-      await page.clock.install({ time: new Date(`${day}T17:30:00+11:00`) });
+      await page.clock.install({ time: new Date(`${day}T${time}:00+11:00`) });
       if (data) {
         await page.addInitScript(([key, d]) => { localStorage.getItem(key) ?? localStorage.setItem(key, d); },
           [KEY, typeof data === 'string' ? data : JSON.stringify(data)]);
