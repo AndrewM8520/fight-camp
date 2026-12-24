@@ -1,0 +1,4 @@
+# The same line endings everywhere, so the version hash in app/sw.js matches on any machine
+* text=auto eol=lf
+*.png binary
+*.woff2 binary

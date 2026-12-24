@@ -1,0 +1,3 @@
+# Netlify serves the app folder as it is. There's nothing to build.
+[build]
+  publish = "app"

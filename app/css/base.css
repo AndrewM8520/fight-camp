@@ -1,0 +1,74 @@
+/* Colours, type and page basics. The palette is a phuang malai: banana leaf, marigold,
+   rose and jasmine. */
+@font-face { font-family: Kanit; font-weight: 500; font-display: swap; src: url("../fonts/kanit-500.woff2") format("woff2"); }
+@font-face { font-family: Kanit; font-weight: 600; font-display: swap; src: url("../fonts/kanit-600.woff2") format("woff2"); }
+
+:root {
+  color-scheme: dark;
+
+  --leaf-deep: #0a2f27;
+  --leaf: #0f3d33;
+  --leaf-panel: #17503f;
+  --leaf-raised: #236751;
+  --leaf-edge: #4b917a;
+  --marigold: #ffb81c;
+  --marigold-deep: #f28c00;
+  --marigold-light: #ffd66b;
+  --pink: #ff6f91;
+  --pink-soft: #ffb9c8;
+  --jasmine: #fffbef;
+  --mist: #c3dccf;
+
+  --display: Kanit, system-ui, sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --size-s: 0.8125rem;
+  --size-m: 0.9375rem;
+  --size-l: 1.1875rem;
+  --size-xl: 1.625rem;
+  --size-xxl: 2.125rem;
+
+  --tabs: 4.25rem;
+  --ease-out: cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+
+html { background: var(--leaf); -webkit-text-size-adjust: 100%; }
+body {
+  min-height: 100dvh;
+  padding-bottom: calc(var(--tabs) + 2rem + env(safe-area-inset-bottom));
+  overflow-x: hidden;
+  background: var(--leaf);
+  color: var(--jasmine);
+  font: 400 1rem/1.5 var(--body);
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1, h2, h3 { font-family: var(--display); font-weight: 600; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: var(--size-xxl); }
+h2 { font-size: var(--size-l); }
+h3 { font-size: 1.0625rem; font-weight: 500; }
+small { font-size: var(--size-s); }
+ul, ol { padding: 0; list-style: none; }
+p { text-wrap: pretty; }
+code { font: 0.875em/1.5 ui-monospace, Consolas, monospace; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button { border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--marigold-light); outline-offset: 2px; }
+
+main { max-width: 66rem; margin: 0 auto; padding: 0 1rem; }
+.page-title { padding: calc(1.25rem + env(safe-area-inset-top)) 0 1rem; }
+.columns { display: grid; gap: 0.875rem; }
+.columns > div { display: grid; gap: 0.875rem; align-content: start; min-width: 0; }
+@media (min-width: 56rem) { .columns { grid-template-columns: 1fr 1fr; gap: 1.25rem; } .columns > div { gap: 1.25rem; } }
+
+.note { color: var(--mist); font-size: var(--size-m); }
+.empty { padding: 0.75rem 0; color: var(--mist); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

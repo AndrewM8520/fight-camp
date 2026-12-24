@@ -1,0 +1,8 @@
+# The names the app saves its data under look like keys to the scanner. They're labels,
+# and renaming them would lose everything already saved.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "localStorage key names"
+regexes = ['''andrew_(fitcamp|anthropic_key)_v1''']

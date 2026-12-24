@@ -1,0 +1,25 @@
+# Packages (only needed for linting and tests)
+node_modules/
+npm-debug.log*
+
+# Old versions of the app, personal notes and backups: kept on my laptop, not here
+private/
+fight-camp-backup-*.json
+
+# Secrets. The app has none of its own: keys are typed in and saved on the device
+.env
+.env.*
+
+# Netlify's local folder
+.netlify/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# AI tool config
+CLAUDE.md
+.claude/

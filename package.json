@@ -1,0 +1,28 @@
+{
+  "name": "fight-camp",
+  "version": "3.0.0",
+  "private": true,
+  "description": "A personal Muay Thai training tracker that works offline and syncs between phone and laptop",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "lint": "eslint .",
+    "test": "node --test \"tests/unit/*.test.mjs\"",
+    "test:browser": "node --test --test-concurrency=2 \"tests/browser/*.test.mjs\"",
+    "check": "npm run lint && npm run stamp -- --check && npm test",
+    "stamp": "node scripts/stamp-sw.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "axe-core": "^4.14.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "playwright-core": "^1.66.1"
+  }
+}

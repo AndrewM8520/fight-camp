@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fight Camp</title>
+<meta name="description" content="Muay Thai training tracker">
+<meta name="theme-color" content="#0f3d33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fight Camp">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/kanit-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/screens.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<main>
+  <div class="view" id="view-today"></div>
+  <div class="view" id="view-progress" hidden></div>
+  <div class="view" id="view-russian" hidden></div>
+  <div class="view" id="view-more" hidden></div>
+</main>
+
+<nav class="tabs" aria-label="Main">
+  <button data-action="go" data-view="today"><svg class="icon" aria-hidden="true"><use href="#icon-today"/></svg>Today</button>
+  <button data-action="go" data-view="progress"><svg class="icon" aria-hidden="true"><use href="#icon-progress"/></svg>Progress</button>
+  <button class="tabs-log" data-action="open-log"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg><span>Log</span></button>
+  <button data-action="go" data-view="russian"><span class="icon icon-letter" aria-hidden="true">Я</span>Russian</button>
+  <button data-action="go" data-view="more"><svg class="icon" aria-hidden="true"><use href="#icon-more"/></svg>More</button>
+</nav>
+
+<div class="update-bar" id="updateBar" hidden><span>A new version is ready.</span><button data-action="update">Update</button></div>
+<div class="toast" id="toast" role="status" popover="manual"></div>
+
+<dialog class="sheet" id="dialog-log" aria-labelledby="logTitle">
+  <div class="sheet-head"><h2 id="logTitle">What did you do?</h2><button class="round" data-action="close" data-dialog="log" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+  <div class="log-menu">
+    <button data-action="log-food"><svg class="icon" aria-hidden="true"><use href="#icon-bowl"/></svg>Meal</button>
+    <button data-action="log-weight"><svg class="icon" aria-hidden="true"><use href="#icon-scale"/></svg>Weight</button>
+    <button data-action="log-session" data-kind="lift"><svg class="icon" aria-hidden="true"><use href="#icon-bar"/></svg>Lift</button>
+    <button data-action="log-session" data-kind="mt"><svg class="icon" aria-hidden="true"><use href="#icon-glove"/></svg>Muay Thai</button>
+    <button data-action="log-session" data-kind="run"><svg class="icon" aria-hidden="true"><use href="#icon-run"/></svg>Cardio</button>
+    <button data-action="add-photo"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>Photo</button>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="dialog-day" aria-labelledby="dayTitle">
+  <div class="sheet-head"><h2 id="dayTitle"></h2><button class="round" data-action="close" data-dialog="day" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+  <div id="dayBody"></div>
+</dialog>
+
+<dialog class="sheet" id="dialog-weight" aria-labelledby="weightTitle">
+  <form id="weightForm" data-submit="weight" method="dialog">
+    <div class="sheet-head"><h2 id="weightTitle">Log weight</h2><button type="button" class="round" data-action="close" data-dialog="weight" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+    <div class="field-pair">
+      <label>Weight (kg)<input type="number" id="weightKg" step="0.1" min="20" max="300" inputmode="decimal" required></label>
+      <label>Date<input type="date" id="weightDate" required></label>
+    </div>
+    <button class="button">Save</button>
+  </form>
+</dialog>
+<dialog class="sheet" id="dialog-lift" aria-labelledby="liftTitle">
+  <form id="liftForm" data-submit="lift" method="dialog">
+    <div class="sheet-head"><h2 id="liftTitle">Log a lift</h2><button type="button" class="round" data-action="close" data-dialog="lift" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+    <p class="tag" data-block-name hidden></p>
+    <label>Exercise<select id="liftExercise" data-change="exercise"><option>Bench press</option><option>Overhead press</option><option>Incline DB press</option><option>Squat</option><option>Deadlift</option><option>Romanian deadlift</option><option>Pull-up (BW + added)</option><option>Barbell row</option><option>Bicep curl</option><option>Tricep pushdown</option><option>Lateral raise</option><option>Other</option></select></label>
+    <label id="liftOtherField" hidden>Exercise name<input type="text" id="liftOther" data-change="exercise"></label>
+    <div class="field-pair">
+      <label>Top set (kg)<input type="number" id="liftWeight" step="0.25" min="0" inputmode="decimal" required></label>
+      <label>Date<input type="date" id="liftDate" required></label>
+    </div>
+    <p class="note" id="liftHint"></p>
+    <button class="button">Save</button>
+  </form>
+</dialog>
+<dialog class="sheet" id="dialog-mt" aria-labelledby="mtTitle">
+  <form id="mtForm" data-submit="mt" method="dialog">
+    <div class="sheet-head"><h2 id="mtTitle">Log Muay Thai</h2><button type="button" class="round" data-action="close" data-dialog="mt" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+    <p class="tag" data-block-name hidden></p>
+    <fieldset><legend>What was in it?</legend>
+      <div class="chips">
+        <label class="chip"><input type="checkbox" value="Stretch">Stretch</label>
+        <label class="chip"><input type="checkbox" value="Skipping">Skipping</label>
+        <label class="chip"><input type="checkbox" value="Calisthenics">Push-ups and squats</label>
+        <label class="chip"><input type="checkbox" value="Padwork">Padwork</label>
+        <label class="chip"><input type="checkbox" value="Bag work">Bag work</label>
+        <label class="chip"><input type="checkbox" value="Technique">Technique</label>
+        <label class="chip"><input type="checkbox" value="Light sparring">Light sparring</label>
+        <label class="chip"><input type="checkbox" value="Hard sparring">Hard sparring</label>
+        <label class="chip"><input type="checkbox" value="Clinch">Clinch</label>
+        <label class="chip"><input type="checkbox" value="Abs">Abs</label>
+      </div>
+    </fieldset>
+    <div class="field-pair">
+      <label>Minutes<input type="number" id="mtDuration" value="60" min="1" inputmode="numeric"></label>
+      <label>Effort (1 to 10)<input type="number" id="mtIntensity" value="7" min="1" max="10" inputmode="numeric"></label>
+    </div>
+    <label>Date<input type="date" id="mtDate" required></label>
+    <label>Notes<textarea id="mtNotes" rows="3" placeholder="Worked teep and cross. Chamber the kick faster."></textarea></label>
+    <button class="button">Save</button>
+  </form>
+</dialog>
+<dialog class="sheet" id="dialog-cardio" aria-labelledby="cardioTitle">
+  <form id="cardioForm" data-submit="cardio" method="dialog">
+    <div class="sheet-head"><h2 id="cardioTitle">Log cardio</h2><button type="button" class="round" data-action="close" data-dialog="cardio" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+    <p class="tag" data-block-name hidden></p>
+    <label>Type<select id="cardioType"><option>5K run</option><option>Easy run</option><option>Interval / sprints</option><option>Hill repeats</option><option>Skipping rope</option><option>Cycling</option><option>Other</option></select></label>
+    <div class="field-pair">
+      <label>Minutes<input type="number" id="cardioDuration" step="any" min="0" inputmode="decimal" required></label>
+      <label>Distance (km)<input type="number" id="cardioDistance" step="any" min="0" inputmode="decimal"></label>
+      <label>Average heart rate<input type="number" id="cardioHr" min="0" inputmode="numeric"></label>
+      <label>Date<input type="date" id="cardioDate" required></label>
+    </div>
+    <button class="button">Save</button>
+  </form>
+</dialog>
+<dialog class="sheet" id="dialog-food" aria-labelledby="foodTitle">
+  <form id="foodForm" data-submit="food" method="dialog">
+    <div class="sheet-head"><h2 id="foodTitle">Add a meal</h2><button type="button" class="round" data-action="close" data-dialog="food" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+    <div id="usualMeals" hidden><p class="label">Your usual meals</p><div class="chips" id="usualMealsList"></div></div>
+    <label>What did you eat?<textarea id="mealDescription" rows="2" placeholder="Large bowl of chicken, rice and broccoli"></textarea></label>
+    <button type="button" class="button button--quiet" id="mealEstimate" data-action="meal-estimate">Estimate it for me</button>
+    <div class="chat" id="mealChat" aria-live="polite"></div>
+    <label>Name<input type="text" id="mealName" placeholder="Chicken and rice" maxlength="60"></label>
+    <div class="field-pair">
+      <label>Energy (kcal)<input type="number" id="mealKcal" min="0" step="any" inputmode="decimal"></label>
+      <label>Protein (g)<input type="number" id="mealProtein" min="0" step="any" inputmode="decimal"></label>
+    </div>
+    <label>Date<input type="date" id="mealDate" required></label>
+    <button class="button">Save meal</button>
+  </form>
+</dialog>
+<dialog class="sheet" id="dialog-date" aria-labelledby="dateTitle">
+  <form id="dateForm" data-submit="date" method="dialog">
+    <div class="sheet-head"><h2 id="dateTitle">Add a date</h2><button type="button" class="round" data-action="close" data-dialog="date" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+    <label>What is it?<input type="text" id="dateName" placeholder="Interclub" required></label>
+    <div class="field-pair">
+      <label>Date<input type="date" id="dateDue" required></label>
+      <label>Time (optional)<input type="text" id="dateTime" placeholder="1:30 pm"></label>
+    </div>
+    <label>Detail (optional)<input type="text" id="dateDetail" placeholder="Final exam"></label>
+    <label>Place (optional)<input type="text" id="datePlace"></label>
+    <button class="button">Save</button>
+  </form>
+</dialog>
+
+<dialog class="moment" id="dialog-moment" aria-labelledby="momentTitle">
+  <div id="momentArt"></div>
+  <h2 id="momentTitle"></h2>
+  <p id="momentText"></p>
+  <button class="button" data-action="close" data-dialog="moment">Keep going</button>
+</dialog>
+
+<input type="file" id="photoInput" accept="image/*" data-change="photo" hidden>
+<noscript>Fight Camp needs JavaScript switched on.</noscript>
+</body>
+</html>
