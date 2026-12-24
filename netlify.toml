@@ -1,3 +1,9 @@
-# Netlify serves the app folder as it is. There's nothing to build.
+# Netlify serves the app folder as it is. There's nothing to build, so the command only
+# checks it: if a test fails or the version stamp is out of date, the last good version
+# stays live. This also overrides whatever build command is set on Netlify's website.
 [build]
+  command = "npm run stamp -- --check && npm test"
   publish = "app"
+
+[build.environment]
+  NODE_VERSION = "24"

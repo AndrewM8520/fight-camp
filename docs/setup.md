@@ -8,7 +8,8 @@ the meal estimates and the Russian chat are optional.
 Any static host works. On Netlify:
 
 1. Add new project, Import an existing project, and pick your copy of this repository.
-2. Leave the build command empty. `netlify.toml` already sets the publish folder to `app`.
+2. Leave the build settings alone. `netlify.toml` has them: it runs the tests, then
+   publishes the `app` folder.
 3. Open the address on your phone and add it to the home screen: Share, Add to Home
    Screen on iPhone; the Chrome menu, Install app on Android.
 
